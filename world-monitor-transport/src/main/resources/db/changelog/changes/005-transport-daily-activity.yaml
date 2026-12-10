@@ -1,0 +1,63 @@
+# Daily metrics per chokepoint and vessel type.
+databaseChangeLog:
+  - changeSet:
+      id: 005-transport-daily-activity
+      author: farida
+      changes:
+        - createTable:
+            tableName: transport_daily_activity
+            columns:
+              - column:
+                  name: item_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_daily_activity_item
+                    references: transport_items(id)
+              - column:
+                  name: activity_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: vessel_type
+                  type: varchar(30)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: calls
+                  type: int
+              - column:
+                  name: capacity_dwt
+                  type: double precision
+
+              - column:
+                  name: ingested_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+        - addPrimaryKey:
+            tableName: transport_daily_activity
+            columnNames: item_id, activity_date, vessel_type
+            constraintName: pk_transport_daily_activity
+
+        - sql:
+            sql: >
+              ALTER TABLE transport_daily_activity
+                ADD CONSTRAINT ck_daily_activity_vessel_type CHECK (
+                  vessel_type IN ('TOTAL', 'CONTAINER', 'DRY_BULK', 'GENERAL_CARGO', 'ROLL_ON_ROLL_OFF', 'TANKER')
+                ),
+                ADD CONSTRAINT ck_daily_activity_calls CHECK (calls IS NULL OR calls >= 0)
+
+        - createIndex:
+            tableName: transport_daily_activity
+            indexName: ix_daily_activity_date
+            columns:
+              - column:
+                  name: activity_date
+
+      rollback:
+        - dropTable:
+            tableName: transport_daily_activity

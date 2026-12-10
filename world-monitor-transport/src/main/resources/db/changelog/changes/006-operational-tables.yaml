@@ -1,0 +1,152 @@
+# Operational tables: ingestion rejections log and sync status.
+databaseChangeLog:
+  - changeSet:
+      id: 006-ingestion-rejections
+      author: farida
+      changes:
+        - createTable:
+            tableName: ingestion_rejections
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  generationType: ALWAYS
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: ingestion_rejections_pkey
+              - column:
+                  name: service_id
+                  type: int
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_rejections_service
+                    references: services(id)
+              - column:
+                  name: source_id
+                  type: int
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_rejections_source
+                    references: sources(id)
+              # Nullable: the sub-domain may be unknown when a record is rejected.
+              - column:
+                  name: sub_domain_id
+                  type: int
+                  constraints:
+                    foreignKeyName: fk_rejections_sub_domain
+                    references: sub_domains(id)
+              - column:
+                  name: external_id
+                  type: varchar(150)
+              - column:
+                  name: message
+                  type: text
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+        - createIndex:
+            tableName: ingestion_rejections
+            indexName: ix_rejections_service_time
+            columns:
+              - column:
+                  name: service_id
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: ingestion_rejections
+            indexName: ix_rejections_source_time
+            columns:
+              - column:
+                  name: source_id
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: ingestion_rejections
+            indexName: ix_rejections_subdomain
+            columns:
+              - column:
+                  name: sub_domain_id
+
+  - changeSet:
+      id: 006-sync-status
+      author: farida
+      changes:
+        - createTable:
+            tableName: sync_status
+            columns:
+              - column:
+                  name: source_id
+                  type: int
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_sync_status_source
+                    references: sources(id)
+              - column:
+                  name: sub_domain_id
+                  type: int
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_sync_status_sub_domain
+                    references: sub_domains(id)
+              - column:
+                  name: sync_type
+                  type: varchar(30)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: last_fetched_at
+                  type: timestamptz
+              - column:
+                  name: last_synced_at
+                  type: timestamptz
+              - column:
+                  name: last_success_at
+                  type: timestamptz
+              - column:
+                  name: status
+                  type: varchar(15)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: consecutive_failures
+                  type: int
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_error_at
+                  type: timestamptz
+              - column:
+                  name: last_error
+                  type: text
+              - column:
+                  name: updated_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+        - addPrimaryKey:
+            tableName: sync_status
+            columnNames: source_id, sub_domain_id, sync_type
+            constraintName: pk_sync_status
+
+        - sql:
+            sql: >
+              ALTER TABLE sync_status
+                ADD CONSTRAINT ck_sync_status_failures CHECK (consecutive_failures >= 0)
+
+        - createIndex:
+            tableName: sync_status
+            indexName: ix_sync_status_subdomain
+            columns:
+              - column:
+                  name: sub_domain_id
+
+      rollback:
+        - dropTable:
+            tableName: sync_status

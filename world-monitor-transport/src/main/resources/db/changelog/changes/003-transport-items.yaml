@@ -1,0 +1,147 @@
+# Entities: chokepoints (ports later).
+databaseChangeLog:
+  - changeSet:
+      id: 003-transport-items
+      author: farida
+      changes:
+        - createTable:
+            tableName: transport_items
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  generationType: ALWAYS
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: transport_items_pkey
+              - column:
+                  name: external_id
+                  type: varchar(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_id
+                  type: int
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_transport_items_source
+                    references: sources(id)
+              - column:
+                  name: sub_domain_id
+                  type: int
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_transport_items_sub_domain
+                    references: sub_domains(id)
+              - column:
+                  name: transport_mode
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: title
+                  type: varchar(500)
+              - column:
+                  name: occurred_at
+                  type: timestamptz
+              - column:
+                  name: ingested_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source_updated_at
+                  type: timestamptz
+              - column:
+                  name: first_seen_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: payload_hash
+                  type: varchar(128)
+              - column:
+                  name: version
+                  type: int
+                  defaultValueNumeric: 1
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: varchar(30)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: country_code
+                  type: char(2)
+
+              - column:
+                  name: latitude
+                  type: double precision
+              - column:
+                  name: longitude
+                  type: double precision
+              - column:
+                  name: geom
+                  type: geometry(Point, 4326)
+              - column:
+                  name: area_geom
+                  type: geometry(Geometry, 4326)
+
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+
+        - addUniqueConstraint:
+            tableName: transport_items
+            columnNames: source_id, sub_domain_id, external_id
+            constraintName: uq_transport_items_natural_key
+
+        # CHECK constraints: addCheckConstraint is Liquibase Pro only, so plain SQL is used.
+        - sql:
+            sql: >
+              ALTER TABLE transport_items
+                ADD CONSTRAINT ck_transport_items_mode    CHECK (transport_mode IN ('MARITIME', 'AIR', 'RAIL', 'ROAD')),
+                ADD CONSTRAINT ck_transport_items_version CHECK (version >= 1),
+                ADD CONSTRAINT ck_transport_items_lat     CHECK (latitude  IS NULL OR latitude  BETWEEN -90  AND 90),
+                ADD CONSTRAINT ck_transport_items_lon     CHECK (longitude IS NULL OR longitude BETWEEN -180 AND 180)
+
+        - createIndex:
+            tableName: transport_items
+            indexName: ix_transport_items_subdomain_time
+            columns:
+              - column:
+                  name: sub_domain_id
+              - column:
+                  name: occurred_at
+        - createIndex:
+            tableName: transport_items
+            indexName: ix_transport_items_country
+            columns:
+              - column:
+                  name: country_code
+        - createIndex:
+            tableName: transport_items
+            indexName: ix_transport_items_mode
+            columns:
+              - column:
+                  name: transport_mode
+
+        # GIST indexes: createIndex has no "USING gist" option.
+        - sql:
+            sql: CREATE INDEX ix_transport_items_geom ON transport_items USING gist (geom)
+        - sql:
+            sql: CREATE INDEX ix_transport_items_area_geom ON transport_items USING gist (area_geom)
+
+      rollback:
+        - dropTable:
+            tableName: transport_items

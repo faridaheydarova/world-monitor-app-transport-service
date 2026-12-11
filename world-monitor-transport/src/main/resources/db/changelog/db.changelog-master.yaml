@@ -24,3 +24,6 @@ databaseChangeLog:
   - include:
       file: changes/007-seed-reference-data.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/008-daily-activity-base-vessel-types.yaml
+      relativeToChangelogFile: true

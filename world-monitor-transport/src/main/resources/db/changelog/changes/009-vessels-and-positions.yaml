@@ -1,0 +1,208 @@
+# Live individual-vessel data from Fintraffic Digitraffic (AIS, Finnish / Baltic waters).
+# Global chokepoint statistics stay in transport_items / transport_daily_activity (PortWatch).
+databaseChangeLog:
+  - changeSet:
+      id: 009-vessels
+      author: farida
+      comment: One row per vessel (AIS identity and voyage data), keyed by MMSI.
+      changes:
+        - createTable:
+            tableName: vessels
+            columns:
+              - column:
+                  name: mmsi
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_vessels
+              - column:
+                  name: source_id
+                  type: int
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_vessels_source
+                    references: sources(id)
+              - column:
+                  name: imo
+                  type: int
+              - column:
+                  name: name
+                  type: varchar(120)
+              - column:
+                  name: call_sign
+                  type: varchar(20)
+              # AIS ship type code (e.g. 70-79 cargo, 80-89 tanker).
+              - column:
+                  name: ship_type
+                  type: int
+              # Free text typed by the crew, often a UN/LOCODE such as RULED.
+              - column:
+                  name: destination
+                  type: varchar(120)
+              - column:
+                  name: eta
+                  type: timestamptz
+              # Metres (Digitraffic sends tenths of a metre).
+              - column:
+                  name: draught_m
+                  type: double precision
+              - column:
+                  name: length_m
+                  type: int
+              - column:
+                  name: width_m
+                  type: int
+              # Source timestamp of the latest metadata message.
+              - column:
+                  name: metadata_updated_at
+                  type: timestamptz
+              - column:
+                  name: first_seen_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamptz
+
+        - sql:
+            sql: >
+              ALTER TABLE vessels
+                ADD CONSTRAINT ck_vessels_mmsi      CHECK (mmsi BETWEEN 0 AND 999999999),
+                ADD CONSTRAINT ck_vessels_ship_type CHECK (ship_type IS NULL OR ship_type BETWEEN 0 AND 255),
+                ADD CONSTRAINT ck_vessels_draught   CHECK (draught_m IS NULL OR draught_m >= 0)
+
+        - createIndex:
+            tableName: vessels
+            indexName: ix_vessels_imo
+            columns:
+              - column:
+                  name: imo
+        - createIndex:
+            tableName: vessels
+            indexName: ix_vessels_ship_type
+            columns:
+              - column:
+                  name: ship_type
+
+      rollback:
+        - dropTable:
+            tableName: vessels
+
+  - changeSet:
+      id: 009-vessel-positions
+      author: farida
+      comment: >
+        Time series of AIS positions. The PK (mmsi, position_time) makes repeated polling
+        idempotent: an unchanged position is simply skipped on insert.
+      changes:
+        - createTable:
+            tableName: vessel_positions
+            columns:
+              # FK: ingestion creates a minimal vessels row when a position arrives before metadata.
+              - column:
+                  name: mmsi
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_vessel_positions_vessel
+                    references: vessels(mmsi)
+              # When the position was received (Digitraffic timestampExternal).
+              - column:
+                  name: position_time
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+              - column:
+                  name: latitude
+                  type: double precision
+                  constraints:
+                    nullable: false
+              - column:
+                  name: longitude
+                  type: double precision
+                  constraints:
+                    nullable: false
+              # Knots; NULL when the AIS "not available" value (102.3) was sent.
+              - column:
+                  name: sog
+                  type: double precision
+              # Degrees; NULL when not available (360).
+              - column:
+                  name: cog
+                  type: double precision
+              # Degrees; NULL when not available (511).
+              - column:
+                  name: heading
+                  type: int
+              - column:
+                  name: nav_status
+                  type: int
+              - column:
+                  name: ingested_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+        - addPrimaryKey:
+            tableName: vessel_positions
+            columnNames: mmsi, position_time
+            constraintName: pk_vessel_positions
+
+        # geom is derived from latitude/longitude by PostgreSQL, so the two can never disagree.
+        - sql:
+            sql: >
+              ALTER TABLE vessel_positions
+                ADD COLUMN geom geometry(Point, 4326)
+                  GENERATED ALWAYS AS (ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)) STORED,
+                ADD CONSTRAINT ck_vessel_positions_lat     CHECK (latitude  BETWEEN -90  AND 90),
+                ADD CONSTRAINT ck_vessel_positions_lon     CHECK (longitude BETWEEN -180 AND 180),
+                ADD CONSTRAINT ck_vessel_positions_sog     CHECK (sog IS NULL OR sog >= 0),
+                ADD CONSTRAINT ck_vessel_positions_cog     CHECK (cog IS NULL OR (cog >= 0 AND cog < 360)),
+                ADD CONSTRAINT ck_vessel_positions_heading CHECK (heading IS NULL OR heading BETWEEN 0 AND 359)
+
+        # Retention cleanup and "latest positions" queries filter on time.
+        - createIndex:
+            tableName: vessel_positions
+            indexName: ix_vessel_positions_time
+            columns:
+              - column:
+                  name: position_time
+        - sql:
+            sql: CREATE INDEX ix_vessel_positions_geom ON vessel_positions USING gist (geom)
+
+      rollback:
+        - dropTable:
+            tableName: vessel_positions
+
+  - changeSet:
+      id: 009-seed-digitraffic
+      author: farida
+      changes:
+        - insert:
+            tableName: sources
+            columns:
+              - column:
+                  name: name
+                  value: Fintraffic Digitraffic
+        - insert:
+            tableName: sub_domains
+            columns:
+              - column:
+                  name: service_id
+                  valueComputed: (SELECT id FROM services WHERE name = 'transport')
+              - column:
+                  name: name
+                  value: vessels
+      rollback:
+        - delete:
+            tableName: sub_domains
+            where: name = 'vessels'
+        - delete:
+            tableName: sources
+            where: name = 'Fintraffic Digitraffic'

@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 010-drop-unused-tables
+      author: farida
+      changes:
+        - sql:
+            sql: >
+              DROP TABLE IF EXISTS transport_daily_activity, transport_items_versions, transport_items
+        - sql:
+            sql: >
+              DELETE FROM ingestion_rejections
+              WHERE source_id IN (SELECT id FROM sources WHERE name <> 'Fintraffic Digitraffic')
+        - sql:
+            sql: >
+              DELETE FROM sync_status
+              WHERE source_id IN (SELECT id FROM sources WHERE name <> 'Fintraffic Digitraffic')
+        - delete:
+            tableName: sub_domains
+            where: name <> 'vessels'
+        - delete:
+            tableName: sources
+            where: name <> 'Fintraffic Digitraffic'
+      rollback: []

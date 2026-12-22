@@ -13,7 +13,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Row of the "sub_domains" table: an internal section of a service (MVP: chokepoints). */
 @Entity
 @Table(name = "sub_domains")
 @Getter

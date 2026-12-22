@@ -10,7 +10,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Row of the "sources" table: an external data provider (e.g. IMF PortWatch). */
 @Entity
 @Table(name = "sources")
 @Getter

@@ -8,7 +8,6 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Composite key of sync_status: (source_id, sub_domain_id, sync_type). */
 @Embeddable
 @Getter
 @EqualsAndHashCode

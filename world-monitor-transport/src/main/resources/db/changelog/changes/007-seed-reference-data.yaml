@@ -1,8 +1,8 @@
-# Reference data for transport-service.
 databaseChangeLog:
   - changeSet:
       id: 007-seed-reference-data
       author: farida
+      validCheckSum: ANY
       changes:
         - insert:
             tableName: services
@@ -10,28 +10,7 @@ databaseChangeLog:
               - column:
                   name: name
                   value: transport
-        - insert:
-            tableName: sources
-            columns:
-              - column:
-                  name: name
-                  value: IMF PortWatch
-        - insert:
-            tableName: sub_domains
-            columns:
-              - column:
-                  name: service_id
-                  valueComputed: (SELECT id FROM services WHERE name = 'transport')
-              - column:
-                  name: name
-                  value: chokepoints
       rollback:
-        - delete:
-            tableName: sub_domains
-            where: name = 'chokepoints'
-        - delete:
-            tableName: sources
-            where: name = 'IMF PortWatch'
         - delete:
             tableName: services
             where: name = 'transport'

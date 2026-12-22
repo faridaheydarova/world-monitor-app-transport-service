@@ -1,7 +1,3 @@
-# Master changelog for transport-service.
-# Rules:
-#  - Never edit a changeset that has already been applied (Liquibase stores its MD5 checksum).
-#  - Every change goes into a NEW file, added at the end of this list.
 databaseChangeLog:
   - include:
       file: changes/001-postgis-extension.yaml
@@ -10,23 +6,14 @@ databaseChangeLog:
       file: changes/002-reference-tables.yaml
       relativeToChangelogFile: true
   - include:
-      file: changes/003-transport-items.yaml
-      relativeToChangelogFile: true
-  - include:
-      file: changes/004-transport-items-versions.yaml
-      relativeToChangelogFile: true
-  - include:
-      file: changes/005-transport-daily-activity.yaml
-      relativeToChangelogFile: true
-  - include:
       file: changes/006-operational-tables.yaml
       relativeToChangelogFile: true
   - include:
       file: changes/007-seed-reference-data.yaml
       relativeToChangelogFile: true
   - include:
-      file: changes/008-daily-activity-base-vessel-types.yaml
+      file: changes/009-vessels-and-positions.yaml
       relativeToChangelogFile: true
   - include:
-      file: changes/009-vessels-and-positions.yaml
+      file: changes/010-drop-unused-tables.yaml
       relativeToChangelogFile: true

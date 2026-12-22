@@ -9,7 +9,6 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Composite key of vessel_positions: (mmsi, position_time). */
 @Embeddable
 @Getter
 @EqualsAndHashCode
@@ -17,7 +16,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class VesselPositionId implements Serializable {
 
-    /** Plain id instead of @ManyToOne: positions are written in bulk. */
     @Column(name = "mmsi", nullable = false)
     private Long mmsi;
 

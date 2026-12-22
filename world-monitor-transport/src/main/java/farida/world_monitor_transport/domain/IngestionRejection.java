@@ -14,7 +14,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** A source record that ingestion refused to store, and why. */
 @Entity
 @Table(name = "ingestion_rejections")
 @Getter
@@ -34,7 +33,6 @@ public class IngestionRejection {
     @JoinColumn(name = "source_id", nullable = false)
     private Source source;
 
-    /** Nullable: the sub-domain may be unknown when the record is rejected. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sub_domain_id")
     private SubDomain subDomain;

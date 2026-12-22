@@ -1,5 +1,3 @@
-# Live individual-vessel data from Fintraffic Digitraffic (AIS, Finnish / Baltic waters).
-# Global chokepoint statistics stay in transport_items / transport_daily_activity (PortWatch).
 databaseChangeLog:
   - changeSet:
       id: 009-vessels
@@ -31,18 +29,15 @@ databaseChangeLog:
               - column:
                   name: call_sign
                   type: varchar(20)
-              # AIS ship type code (e.g. 70-79 cargo, 80-89 tanker).
               - column:
                   name: ship_type
                   type: int
-              # Free text typed by the crew, often a UN/LOCODE such as RULED.
               - column:
                   name: destination
                   type: varchar(120)
               - column:
                   name: eta
                   type: timestamptz
-              # Metres (Digitraffic sends tenths of a metre).
               - column:
                   name: draught_m
                   type: double precision
@@ -52,7 +47,6 @@ databaseChangeLog:
               - column:
                   name: width_m
                   type: int
-              # Source timestamp of the latest metadata message.
               - column:
                   name: metadata_updated_at
                   type: timestamptz
@@ -104,7 +98,6 @@ databaseChangeLog:
         - createTable:
             tableName: vessel_positions
             columns:
-              # FK: ingestion creates a minimal vessels row when a position arrives before metadata.
               - column:
                   name: mmsi
                   type: bigint
@@ -112,7 +105,6 @@ databaseChangeLog:
                     nullable: false
                     foreignKeyName: fk_vessel_positions_vessel
                     references: vessels(mmsi)
-              # When the position was received (Digitraffic timestampExternal).
               - column:
                   name: position_time
                   type: timestamptz
@@ -128,15 +120,12 @@ databaseChangeLog:
                   type: double precision
                   constraints:
                     nullable: false
-              # Knots; NULL when the AIS "not available" value (102.3) was sent.
               - column:
                   name: sog
                   type: double precision
-              # Degrees; NULL when not available (360).
               - column:
                   name: cog
                   type: double precision
-              # Degrees; NULL when not available (511).
               - column:
                   name: heading
                   type: int
@@ -154,7 +143,6 @@ databaseChangeLog:
             columnNames: mmsi, position_time
             constraintName: pk_vessel_positions
 
-        # geom is derived from latitude/longitude by PostgreSQL, so the two can never disagree.
         - sql:
             sql: >
               ALTER TABLE vessel_positions
@@ -166,7 +154,6 @@ databaseChangeLog:
                 ADD CONSTRAINT ck_vessel_positions_cog     CHECK (cog IS NULL OR (cog >= 0 AND cog < 360)),
                 ADD CONSTRAINT ck_vessel_positions_heading CHECK (heading IS NULL OR heading BETWEEN 0 AND 359)
 
-        # Retention cleanup and "latest positions" queries filter on time.
         - createIndex:
             tableName: vessel_positions
             indexName: ix_vessel_positions_time

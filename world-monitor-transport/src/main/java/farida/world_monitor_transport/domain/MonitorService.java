@@ -10,10 +10,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/**
- * Row of the "services" table: one World Monitor microservice.
- * Named MonitorService so it does not clash with Spring's @Service.
- */
 @Entity
 @Table(name = "services")
 @Getter

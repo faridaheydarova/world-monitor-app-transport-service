@@ -9,7 +9,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Last synchronisation state for one source / sub-domain / sync type. */
 @Entity
 @Table(name = "sync_status")
 @Getter

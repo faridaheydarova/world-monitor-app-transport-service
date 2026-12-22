@@ -9,7 +9,6 @@ databaseChangeLog:
       changes:
         - sql:
             sql: CREATE EXTENSION IF NOT EXISTS postgis
-      # The extension is shared infrastructure, so rollback intentionally does not drop it.
       rollback:
         - sql:
             sql: SELECT 1

@@ -10,7 +10,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.locationtech.jts.geom.Point;
 
-/** One AIS position report of one vessel. */
 @Entity
 @Table(name = "vessel_positions")
 @Getter
@@ -27,16 +26,13 @@ public class VesselPosition {
     @Column(name = "longitude", nullable = false)
     private Double longitude;
 
-    /** Computed by PostgreSQL from latitude/longitude (generated column): read-only here. */
     @Column(name = "geom", columnDefinition = "geometry(Point,4326)", insertable = false, updatable = false)
     @Setter(lombok.AccessLevel.NONE)
     private Point geom;
 
-    /** Speed over ground, knots. */
     @Column(name = "sog")
     private Double sog;
 
-    /** Course over ground, degrees. */
     @Column(name = "cog")
     private Double cog;
 

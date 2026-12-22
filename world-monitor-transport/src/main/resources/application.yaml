@@ -19,12 +19,29 @@ spring:
         jdbc:
           time_zone: UTC
 
+  mvc:
+    problemdetails:
+      enabled: true
+
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.yaml
 
 server:
   port: 8081
+
+api:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+
+digitraffic:
+  enabled: ${DIGITRAFFIC_ENABLED:true}
+  base-url: https://meri.digitraffic.fi
+  user-header: WorldMonitor/transport-service
+  poll-interval: PT60S
+  connect-timeout: PT5S
+  read-timeout: PT30S
+  retention: P7D
 
 management:
   endpoints:

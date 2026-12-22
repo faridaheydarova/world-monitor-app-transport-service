@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gəmilərin canlı xəritəsi</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  body, .leaflet-container { font: 14px/1.4 system-ui, sans-serif; }
+  #panel { position: absolute; top: 10px; right: 10px; z-index: 1000; background: #fff; color: #1c2733;
+           padding: 10px 14px; border-radius: 6px; box-shadow: 0 1px 5px rgba(0, 0, 0, .35); }
+  #status { font-weight: 600; }
+  #legend div { display: flex; align-items: center; gap: 6px; }
+  #legend i { width: 10px; height: 10px; border-radius: 50%; }
+  .details { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 10px; }
+  .details dt { color: #5b6875; }
+  .details dd { margin: 0; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <div id="status" role="status">Yüklənir…</div>
+  <label><input type="checkbox" id="moving"> Yalnız hərəkətdə olanlar</label>
+  <div id="legend"></div>
+</div>
+<script>
+const API = '/api/v1/vessels';
+const REFRESH_MS = 30_000;
+const MOVING_KNOTS = 0.5;
+const CATEGORIES = {
+  CARGO: ['Yük gəmisi', '#2e7d32'],
+  TANKER: ['Tanker', '#c62828'],
+  PASSENGER: ['Sərnişin', '#1565c0'],
+  FISHING: ['Balıqçı', '#e07b00'],
+  OTHER: ['Digər', '#6a4c93'],
+  UNKNOWN: ['Naməlum', '#6b7780'],
+};
+
+const map = L.map('map', { preferCanvas: true }).setView([61, 23], 6);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+}).addTo(map);
+
+const statusBox = document.getElementById('status');
+const onlyMoving = document.getElementById('moving');
+const markers = new Map();
+const track = L.layerGroup().addTo(map);
+let selected = null;
+
+for (const [name, colour] of Object.values(CATEGORIES)) {
+  const row = document.createElement('div');
+  const dot = document.createElement('i');
+  dot.style.background = colour;
+  row.append(dot, name);
+  document.getElementById('legend').append(row);
+}
+
+const isMoving = v => (v.speedKnots ?? 0) >= MOVING_KNOTS;
+
+function icon(v) {
+  const colour = (CATEGORIES[v.category] ?? CATEGORIES.UNKNOWN)[1];
+  const angle = Number(v.course ?? v.heading);
+  const shape = isMoving(v) && (v.course ?? v.heading) != null
+    ? `<path d="M9 1 L15 16 L9 12.5 L3 16 Z" transform="rotate(${angle} 9 9)"/>`
+    : '<circle cx="9" cy="9" r="4"/>';
+  return L.divIcon({
+    className: '', iconSize: [18, 18],
+    html: `<svg width="18" height="18" fill="${colour}" stroke="#fff">${shape}</svg>`,
+  });
+}
+
+async function getJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
+async function refresh() {
+  try {
+    const { features, attribution } = await getJson(API);
+    map.attributionControl.addAttribution(attribution);
+    const visible = features.filter(f => !onlyMoving.checked || isMoving(f.properties));
+    const seen = new Set();
+    for (const f of visible) {
+      const [lon, lat] = f.geometry.coordinates;
+      seen.add(f.id);
+      const marker = markers.get(f.id);
+      if (marker) {
+        marker.setLatLng([lat, lon]).setIcon(icon(f.properties));
+      } else {
+        markers.set(f.id, L.marker([lat, lon], { icon: icon(f.properties), title: f.properties.name ?? String(f.id) })
+          .on('click', () => select(f.id)).addTo(map));
+      }
+    }
+    for (const [id, marker] of markers) {
+      if (!seen.has(id)) { marker.remove(); markers.delete(id); }
+    }
+    const moving = features.filter(f => isMoving(f.properties)).length;
+    statusBox.textContent = `${features.length} gəmi, ${moving} hərəkətdə · ${new Date().toLocaleTimeString('az')}`;
+    if (selected) await drawTrack(selected);
+  } catch (e) {
+    statusBox.textContent = `Data alınmadı (${e.message}), yenidən cəhd ediləcək`;
+  }
+}
+
+async function drawTrack(mmsi) {
+  const { geometry } = await getJson(`${API}/${mmsi}/track`);
+  if (selected !== mmsi) return;
+  track.clearLayers();
+  if (geometry?.type === 'LineString') {
+    L.polyline(geometry.coordinates.map(([lon, lat]) => [lat, lon]), { color: '#111', weight: 3, opacity: .7 })
+      .addTo(track);
+  }
+}
+
+async function select(mmsi) {
+  selected = mmsi;
+  track.clearLayers();
+  try {
+    const v = await getJson(`${API}/${mmsi}`);
+    const time = t => t && new Date(t).toLocaleString('az');
+    const unit = (value, u) => value == null ? null : `${value} ${u}`;
+    showDetails(mmsi, {
+      'Ad': v.name,
+      'Növ': (CATEGORIES[v.category] ?? CATEGORIES.UNKNOWN)[0],
+      'Təyinat': v.destination,
+      'Çatma vaxtı': time(v.eta),
+      'Sürət': unit(v.lastPosition?.speedKnots, 'düyün'),
+      'Ölçü': v.lengthMetres && v.widthMetres ? `${v.lengthMetres} × ${v.widthMetres} m` : null,
+      'Su çəkimi': unit(v.draughtMetres, 'm'),
+      'MMSI': v.mmsi,
+      'IMO': v.imo,
+      'Son siqnal': time(v.lastPosition?.time),
+    });
+    await drawTrack(mmsi);
+  } catch (e) {
+    statusBox.textContent = `Gəmi məlumatı alınmadı (${e.message})`;
+  }
+}
+
+function showDetails(mmsi, fields) {
+  const marker = markers.get(mmsi);
+  if (!marker) return;
+  const list = document.createElement('dl');
+  list.className = 'details';
+  for (const [label, value] of Object.entries(fields)) {
+    if (value == null) continue;
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = label;
+    dd.textContent = value;
+    list.append(dt, dd);
+  }
+  marker.unbindPopup().bindPopup(list, { maxWidth: 320 }).openPopup();
+}
+
+map.on('click', () => { selected = null; track.clearLayers(); });
+onlyMoving.addEventListener('change', refresh);
+refresh();
+setInterval(refresh, REFRESH_MS);
+</script>
+</body>
+</html>

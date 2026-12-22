@@ -1,4 +1,3 @@
-# Operational tables: ingestion rejections log and sync status.
 databaseChangeLog:
   - changeSet:
       id: 006-ingestion-rejections
@@ -29,7 +28,6 @@ databaseChangeLog:
                     nullable: false
                     foreignKeyName: fk_rejections_source
                     references: sources(id)
-              # Nullable: the sub-domain may be unknown when a record is rejected.
               - column:
                   name: sub_domain_id
                   type: int

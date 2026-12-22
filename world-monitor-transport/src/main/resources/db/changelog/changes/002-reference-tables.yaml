@@ -1,0 +1,82 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-services
+      author: farida
+      changes:
+        - createTable:
+            tableName: services
+            columns:
+              - column:
+                  name: id
+                  type: int
+                  autoIncrement: true
+                  generationType: ALWAYS
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: services_pkey
+              - column:
+                  name: name
+                  type: varchar(50)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: services
+            columnNames: name
+            constraintName: uq_services_name
+
+  - changeSet:
+      id: 002-sources
+      author: farida
+      changes:
+        - createTable:
+            tableName: sources
+            columns:
+              - column:
+                  name: id
+                  type: int
+                  autoIncrement: true
+                  generationType: ALWAYS
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: sources_pkey
+              - column:
+                  name: name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: sources
+            columnNames: name
+            constraintName: uq_sources_name
+
+  - changeSet:
+      id: 002-sub-domains
+      author: farida
+      changes:
+        - createTable:
+            tableName: sub_domains
+            columns:
+              - column:
+                  name: id
+                  type: int
+                  autoIncrement: true
+                  generationType: ALWAYS
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: sub_domains_pkey
+              - column:
+                  name: service_id
+                  type: int
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_sub_domains_service
+                    references: services(id)
+              - column:
+                  name: name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: sub_domains
+            columnNames: service_id, name
+            constraintName: uq_sub_domains_service_name

@@ -1,0 +1,19 @@
+databaseChangeLog:
+  - include:
+      file: changes/001-postgis-extension.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/002-reference-tables.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/006-operational-tables.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/007-seed-reference-data.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/009-vessels-and-positions.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/010-drop-unused-tables.yaml
+      relativeToChangelogFile: true

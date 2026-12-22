@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-seed-reference-data
+      author: farida
+      validCheckSum: ANY
+      changes:
+        - insert:
+            tableName: services
+            columns:
+              - column:
+                  name: name
+                  value: transport
+      rollback:
+        - delete:
+            tableName: services
+            where: name = 'transport'

@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-postgis-extension
+      author: farida
+      comment: >
+        PostGIS is normally created by a superuser before the app starts
+        (the app role may not have the right to create extensions).
+        IF NOT EXISTS makes this a no-op in that case.
+      changes:
+        - sql:
+            sql: CREATE EXTENSION IF NOT EXISTS postgis
+      rollback:
+        - sql:
+            sql: SELECT 1

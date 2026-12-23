@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import io.swagger.v3.oas.annotations.Operation;
 
 @RestController
 @RequestMapping("/api/v1/vessels")
@@ -39,6 +40,7 @@ public class VesselController {
         this.clock = clock;
     }
 
+    @Operation(summary = "Bütün gəmilərin son mövqeyi")
     @GetMapping(produces = GeoJson.MEDIA_TYPE)
     public FeatureCollection<MapVessel> latestPositions(
             @RequestParam(required = false) String bbox,
@@ -47,11 +49,13 @@ public class VesselController {
         return FeatureCollection.of(ATTRIBUTION, vessels.findLatest(BoundingBox.parse(bbox), since));
     }
 
+    @Operation(summary = "Bir gəminin məlumatı")
     @GetMapping("/{mmsi}")
     public VesselDetails vessel(@PathVariable @Min(1) @Max(MAX_MMSI) long mmsi) {
         return vessels.findVessel(mmsi).orElseThrow(() -> notFound(mmsi));
     }
 
+    @Operation(summary = "Gəminin keçdiyi yol")
     @GetMapping(path = "/{mmsi}/track", produces = GeoJson.MEDIA_TYPE)
     public Feature<TrackInfo> track(
             @PathVariable @Min(1) @Max(MAX_MMSI) long mmsi,

@@ -19,12 +19,18 @@
   .details { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 10px; }
   .details dt { color: #5b6875; }
   .details dd { margin: 0; }
+  #search { width: 100%; box-sizing: border-box; margin: 6px 0; padding: 6px 8px; font: inherit; }
+  #results button { display: block; width: 100%; padding: 5px 8px; border: 0; background: none;
+    font: inherit; text-align: left; cursor: pointer; }
+  #results button:hover, #results button:focus { background: #e3eef8; }
 </style>
 </head>
 <body>
 <div id="map"></div>
 <div id="panel">
   <div id="status" role="status">Yüklənir…</div>
+  <input id="search" type="search" placeholder="Gəmi adı və ya MMSI" aria-label="Gəmi axtarışı" autocomplete="off">
+  <div id="results"></div>
   <label><input type="checkbox" id="moving"> Yalnız hərəkətdə olanlar</label>
   <div id="legend"></div>
 </div>
@@ -52,6 +58,9 @@ const onlyMoving = document.getElementById('moving');
 const markers = new Map();
 const track = L.layerGroup().addTo(map);
 let selected = null;
+let vessels = [];
+const searchBox = document.getElementById('search');
+const results = document.getElementById('results');
 
 for (const [name, colour] of Object.values(CATEGORIES)) {
   const row = document.createElement('div');
@@ -85,6 +94,7 @@ async function refresh() {
   try {
     const { features, attribution } = await getJson(API);
     map.attributionControl.addAttribution(attribution);
+    vessels = features;
     const visible = features.filter(f => !onlyMoving.checked || isMoving(f.properties));
     const seen = new Set();
     for (const f of visible) {
@@ -159,7 +169,37 @@ function showDetails(mmsi, fields) {
   }
   marker.unbindPopup().bindPopup(list, { maxWidth: 320 }).openPopup();
 }
+function search() {
+  results.replaceChildren();
+  const text = searchBox.value.trim().toUpperCase();
+  if (text.length < 2) return;
 
+  const found = vessels
+          .filter(f => (f.properties.name ?? '').toUpperCase().includes(text) || String(f.id).startsWith(text))
+          .slice(0, 8);
+  if (found.length === 0) results.textContent = 'Gəmi tapılmadı';
+
+  for (const f of found) {
+    const button = document.createElement('button');
+    button.textContent = `${f.properties.name ?? 'Adsız'} (${f.id})`;
+    button.addEventListener('click', () => goTo(f));
+    results.append(button);
+  }
+}
+
+async function goTo(f) {
+  searchBox.value = '';
+  results.replaceChildren();
+  if (!markers.has(f.id)) {
+    onlyMoving.checked = false;
+    await refresh();
+  }
+  const [lon, lat] = f.geometry.coordinates;
+  map.setView(markers.get(f.id)?.getLatLng() ?? [lat, lon], 11);
+  await select(f.id);
+}
+
+searchBox.addEventListener('input', search);
 map.on('click', () => { selected = null; track.clearLayers(); });
 onlyMoving.addEventListener('change', refresh);
 refresh();
